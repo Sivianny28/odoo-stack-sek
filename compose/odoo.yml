@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_${INSTANCE}:/var/lib/postgresql/data
+    networks:
+      - ${INSTANCE}_net
+
+  odoo:
+    image: odoo:${ODOO_VERSION}
+    restart: unless-stopped
+    depends_on:
+      - db
+    command: >
+      odoo
+      --db_host=db --db_port=5432 --db_user=${DB_USER} --db_password=${DB_PASSWORD}
+      --db-filter=${DBFILTER}
+      --addons-path=/usr/lib/python3/dist-packages/odoo/addons,
+                    /mnt/extra-addons/common,
+                    /mnt/extra-addons/thirdparty,
+                    /mnt/extra-addons/${INSTANCE}
+      --admin-passwd=${ODOO_ADMIN_PASSWORD}
+      --limit-time-cpu=180 --limit-time-real=900 --workers=${WORKERS}
+      --proxy-mode
+    volumes:
+      - odoo_${INSTANCE}:/var/lib/odoo
+      - ../addons/common:/mnt/extra-addons/common:ro
+      - ../addons/thirdparty:/mnt/extra-addons/thirdparty:ro
+      - ../instances/${INSTANCE}/addons:/mnt/extra-addons/${INSTANCE}:ro
+    networks:
+      - ${INSTANCE}_net
+      - proxy
+    # Si NO usas reverse proxy, expón un puerto y quita las labels:
+    # ports:
+    #   - "${PUBLISHED_PORT}:8069"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.${INSTANCE}.rule=Host(`${FQDN}`)"
+      - "traefik.http.routers.${INSTANCE}.entrypoints=websecure"
+      - "traefik.http.routers.${INSTANCE}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.${INSTANCE}.loadbalancer.server.port=8069"
+
+networks:
+  proxy:
+    external: true
+  ${INSTANCE}_net:
+
+volumes:
+  db_${INSTANCE}:
+  odoo_${INSTANCE}:

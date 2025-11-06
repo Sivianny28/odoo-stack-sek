@@ -1,0 +1,11 @@
+# Secretos y runtime
+instances/**/.env
+backups/
+**/*.log
+
+# Python caches (por si tienes herramientas en este repo)
+**/__pycache__/
+**/*.pyc
+
+# Si mapeas volúmenes a carpetas del host (opcional)
+volumes/
